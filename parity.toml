@@ -13,7 +13,7 @@ url = "https://github.com/doctrine/sql-formatter"
 # The fixtures come from their owner, the Rust port of doctrine/sql-formatter.
 # `scripts/kit parity sync` copies them into `path`; ability ids are shared.
 count = 104
-source = "github.com/bowerbird-si/laravel-rust-sql-formatter@cd79bc9d5b31688781b97630ecfd7bf725ab2015:conformance"
+source = "github.com/bowerbird-si/laravel-rust-sql-formatter@26d5ef926d8942c6153e0422259459b96432a2e9:conformance"
 path = "testdata/conformance"
 
 [parity]
