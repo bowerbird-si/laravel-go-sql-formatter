@@ -5,37 +5,319 @@ schema = 1
 [upstream]
 package = "doctrine/sql-formatter"
 version = "1.5.4"
-commit = "9563949f5cd3bd12a17d12fb980528bc141c5806"     # the full commit SHA of that release
+commit = "9563949f5cd3bd12a17d12fb980528bc141c5806"
 license = "MIT"
 url = "https://github.com/doctrine/sql-formatter"
 
-[environment]
-# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
-
-[environment.packages]
-"doctrine/sql-formatter" = "1.5.4"
-
-[regenerate]
-setup = "install-php-extensions @composer >/dev/null"
-command = "conformance/generate.sh"
-outputs = ["conformance/fixtures"]
-
 [fixtures]
-count = 0
-source = "self"
+# The fixtures come from their owner, the Rust port of doctrine/sql-formatter.
+# `scripts/kit parity sync` copies them into `path`; ability ids are shared.
+count = 104
+source = "github.com/bowerbird-si/laravel-rust-sql-formatter@cd79bc9d5b31688781b97630ecfd7bf725ab2015:conformance"
+path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-16
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# ---------------------------------------------------------------------------
+# Tokenizer, Token, and Cursor
+# ---------------------------------------------------------------------------
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of doctrine/sql-formatter"
-status = "planned"
+id = "tokenizer.whitespace_and_words"
+upstream = "Tokenizer::tokenize() whitespace and identifier words"
+status = "covered"
 core = true
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "testdata/conformance/cases/tokenizer.json#tok-empty",
+  "testdata/conformance/cases/tokenizer.json#tok-basic-select",
+  "testdata/conformance/cases/tokenizer.json#tok-whitespace-variants",
+  "testdata/conformance/cases/tokenizer.json#tok-unicode-identifiers-and-strings",
+]
+
+[[ability]]
+id = "tokenizer.comments"
+upstream = "Tokenizer::tokenize() line comments (--, # excluding #>, #>>, <#>) and block comments (/* ... */)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "testdata/conformance/cases/tokenizer.json#tok-line-comments-dash-and-hash",
+  "testdata/conformance/cases/tokenizer.json#tok-postgres-hash-operators-not-comment",
+  "testdata/conformance/cases/tokenizer.json#tok-block-comment-closed-and-multiline",
+  "testdata/conformance/cases/tokenizer.json#tok-block-comment-unclosed",
+  "testdata/conformance/cases/tokenizer.json#tok-star-slash-not-block-comment",
+]
+
+[[ability]]
+id = "tokenizer.quotes"
+upstream = "Tokenizer::tokenize() single, double, backtick, and SQL Server bracket quotes with escapes"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "testdata/conformance/cases/tokenizer.json#tok-quotes-single-and-double-escapes",
+  "testdata/conformance/cases/tokenizer.json#tok-quote-unclosed-single",
+  "testdata/conformance/cases/tokenizer.json#tok-quote-unclosed-double",
+  "testdata/conformance/cases/tokenizer.json#tok-quote-trailing-backslash",
+  "testdata/conformance/cases/tokenizer.json#tok-backtick-and-brackets-escaped",
+  "testdata/conformance/cases/tokenizer.json#tok-backtick-unclosed",
+  "testdata/conformance/cases/tokenizer.json#tok-bracket-unclosed",
+]
+
+[[ability]]
+id = "tokenizer.variables"
+upstream = "Tokenizer::tokenize() @ and : variables with unquoted, quoted, backtick, and bracket names"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "testdata/conformance/cases/tokenizer.json#tok-variables-all-forms",
+  "testdata/conformance/cases/tokenizer.json#tok-lone-at-and-colon-and-cast",
+]
+
+[[ability]]
+id = "tokenizer.numbers_and_boundaries"
+upstream = "Tokenizer::tokenize() decimal numbers and punctuation boundaries (::, ~*, operators)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "sqlformatter_test.go::TestTokenizerEdgeCases",
+  "testdata/conformance/cases/tokenizer.json#tok-numbers-decimal-hex-binary",
+  "testdata/conformance/cases/tokenizer.json#tok-boundaries-and-tilde",
+]
+
+[[ability]]
+id = "tokenizer.keywords_and_functions"
+upstream = "Tokenizer::tokenize() reserved, top-level, newline keywords, multi-word keywords, dot-prefix and CHARACTER SET lookbehinds, and SQL functions"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "testdata/conformance/cases/tokenizer.json#tok-keywords-dot-prefix-suppression",
+  "testdata/conformance/cases/tokenizer.json#tok-character-set-lookbehind",
+  "testdata/conformance/cases/tokenizer.json#tok-multiword-keywords-extra-whitespace",
+  "testdata/conformance/cases/tokenizer.json#tok-functions-require-open-paren",
+]
+
+[[ability]]
+id = "token.methods"
+upstream = "Token::value(), type(), isOfType(), hasExtraWhitespace(), withValue()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "sqlformatter_test.go::TestTokenAndCursor",
+  "testdata/conformance/cases/tokenizer.json#token-methods-extra-whitespace-true",
+  "testdata/conformance/cases/tokenizer.json#token-methods-extra-whitespace-false",
+]
+
+[[ability]]
+id = "cursor.navigation"
+upstream = "Cursor::next(), previous(), subCursor(), and token-type skipping"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceTokenizer",
+  "sqlformatter_test.go::TestTokenAndCursor",
+  "testdata/conformance/cases/tokenizer.json#cursor-navigation-next-prev-subcursor",
+]
+
+# ---------------------------------------------------------------------------
+# SqlFormatter
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "formatter.format_basic"
+upstream = "SqlFormatter::format($string, $indentString = '  ') pretty-printing and custom indentation"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFormat",
+  "testdata/conformance/cases/format.json#fmt-empty-null",
+  "testdata/conformance/cases/format.json#fmt-select-join-group-having-order-null",
+  "testdata/conformance/cases/format.json#fmt-custom-indent-four-spaces",
+  "testdata/conformance/cases/format.json#fmt-custom-indent-tab",
+  "testdata/conformance/cases/format.json#fmt-tab-in-literal-replaced-by-indent",
+  "testdata/conformance/cases/format.json#fmt-update-with-subquery",
+  "testdata/conformance/cases/format.json#fmt-union-all",
+]
+
+[[ability]]
+id = "formatter.format_parentheses"
+upstream = "SqlFormatter::format() inline vs block parentheses, wrapping, and unmatched parenthesis errors"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFormat",
+  "sqlformatter_test.go::TestFormatLongConcatLinearTime",
+  "testdata/conformance/cases/format.json#fmt-create-table-and-inline-parens",
+  "testdata/conformance/cases/format.json#fmt-inline-parens-long-comma-wrap",
+  "testdata/conformance/cases/format.json#fmt-unbalanced-parens-null",
+  "testdata/conformance/cases/format.json#fmt-unbalanced-parens-html",
+  "testdata/conformance/cases/format.json#fmt-unbalanced-parens-cli",
+  "testdata/conformance/cases/format.json#fmt-over-250-tokens-in-parens-forces-block",
+]
+
+[[ability]]
+id = "formatter.format_blocks_and_clauses"
+upstream = "SqlFormatter::format() CASE/WHEN/THEN/ELSE/END, BEGIN/END, LOOP/END LOOP, LIMIT, CTE WITH, window clauses, and semicolons"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFormat",
+  "testdata/conformance/cases/format.json#fmt-alter-table-add-modify-change-drop",
+  "testdata/conformance/cases/format.json#fmt-limit-clauses-and-in-list",
+  "testdata/conformance/cases/format.json#fmt-cte-recursive-with",
+  "testdata/conformance/cases/format.json#fmt-window-functions-and-clauses",
+  "testdata/conformance/cases/format.json#fmt-semicolon-resets-special-indent-and-begin-end",
+  "testdata/conformance/cases/format.json#fmt-nested-case-when-then-else-end",
+  "testdata/conformance/cases/format.json#fmt-offset-fetch-clauses",
+  "testdata/conformance/cases/format.json#fmt-begin-try-catch-and-loop",
+]
+
+[[ability]]
+id = "formatter.format_spacing_and_comments"
+upstream = "SqlFormatter::format() negative numbers, adjacent boundaries, punctuation spacing, multi-word keyword collapsing, and comments"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceFormat",
+  "testdata/conformance/cases/format.json#fmt-comments-line-and-block-null",
+  "testdata/conformance/cases/format.json#fmt-comments-line-and-block-html",
+  "testdata/conformance/cases/format.json#fmt-trailing-line-comment",
+  "testdata/conformance/cases/format.json#fmt-negative-numbers-contexts",
+  "testdata/conformance/cases/format.json#fmt-variables-and-unclosed-quote",
+  "testdata/conformance/cases/format.json#fmt-multiline-left-outer-join-null",
+  "testdata/conformance/cases/format.json#fmt-multiline-left-outer-join-html",
+  "testdata/conformance/cases/format.json#fmt-postgres-operators-and-cast",
+  "testdata/conformance/cases/format.json#fmt-straight-join-and-dot-keywords",
+  "testdata/conformance/cases/format.json#fmt-default-character-set",
+]
+
+[[ability]]
+id = "formatter.highlight"
+upstream = "SqlFormatter::highlight($string) preserving original whitespace"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceHighlight",
+  "testdata/conformance/cases/highlight.json#hl-basic-html-default",
+  "testdata/conformance/cases/highlight.json#hl-basic-html-no-pre",
+  "testdata/conformance/cases/highlight.json#hl-basic-html-with-pre",
+  "testdata/conformance/cases/highlight.json#hl-basic-cli-default",
+  "testdata/conformance/cases/highlight.json#hl-basic-null-passthrough",
+  "testdata/conformance/cases/highlight.json#hl-empty-html",
+  "testdata/conformance/cases/highlight.json#hl-empty-cli",
+]
+
+[[ability]]
+id = "formatter.compress"
+upstream = "SqlFormatter::compress($string) stripping comments and collapsing whitespace"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCompress",
+  "testdata/conformance/cases/compress.json#cmp-empty",
+  "testdata/conformance/cases/compress.json#cmp-whitespace-only",
+  "testdata/conformance/cases/compress.json#cmp-strip-all-comment-styles",
+  "testdata/conformance/cases/compress.json#cmp-collapse-multiword-reserved",
+  "testdata/conformance/cases/compress.json#cmp-preserve-quotes-and-comment-like-strings",
+  "testdata/conformance/cases/compress.json#cmp-postgres-hash-operators-preserved",
+  "testdata/conformance/cases/compress.json#cmp-unclosed-block-comment-stripped",
+  "testdata/conformance/cases/compress.json#cmp-comments-only",
+]
+
+[[ability]]
+id = "formatter.default_highlighter"
+upstream = "SqlFormatter::__construct(null) automatic PHP_SAPI === 'cli' highlighter selection"
+status = "diverged"
+core = false
+reason = "Go has no PHP_SAPI runtime switch; callers select NullHighlighter, HTMLHighlighter, or CLIHighlighter explicitly (New(nil) defaults to HTMLHighlighter), or configure the default highlighter in the Laravel adapter."
+
+# ---------------------------------------------------------------------------
+# Highlighters
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "highlighter.null"
+upstream = "NullHighlighter plain-text formatting and error messages"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceHighlighters",
+  "testdata/conformance/cases/highlighters.json#null-hl-token",
+  "testdata/conformance/cases/highlighters.json#null-hl-error",
+  "testdata/conformance/cases/highlighters.json#null-hl-error-message",
+  "testdata/conformance/cases/highlighters.json#null-hl-output",
+]
+
+[[ability]]
+id = "highlighter.html"
+upstream = "HtmlHighlighter HTML4 entity escaping (ENT_COMPAT | ENT_IGNORE), attributes, <pre> toggle, and invalid UTF-8 handling"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceHighlighters",
+  "conformance_test.go::TestConformanceHighlight",
+  "conformance_test.go::TestConformanceFormat",
+  "sqlformatter_test.go::TestHighlightBinaryInvalidUTF8",
+  "sqlformatter_test.go::TestHTMLHighlighterOptionsAndEscaping",
+  "testdata/conformance/cases/highlight.json#hl-html-xss-and-entities",
+  "testdata/conformance/cases/highlight.json#hl-html-binary-invalid-utf8",
+  "testdata/conformance/cases/highlight.json#hl-html-parens-unwrapped",
+  "testdata/conformance/cases/format.json#fmt-html-no-pre-and-custom-attributes",
+  "testdata/conformance/cases/highlighters.json#html-hl-token-all-types",
+  "testdata/conformance/cases/highlighters.json#html-hl-token-whitespace-unwrapped",
+  "testdata/conformance/cases/highlighters.json#html-hl-token-paren-unwrapped",
+  "testdata/conformance/cases/highlighters.json#html-hl-token-boundary-non-paren-wrapped",
+  "testdata/conformance/cases/highlighters.json#html-hl-attributes-whitespace-null",
+  "testdata/conformance/cases/highlighters.json#html-hl-attributes-variable-default",
+  "testdata/conformance/cases/highlighters.json#html-hl-attributes-custom-override",
+  "testdata/conformance/cases/highlighters.json#html-hl-error",
+  "testdata/conformance/cases/highlighters.json#html-hl-error-message",
+  "testdata/conformance/cases/highlighters.json#html-hl-output-trims-and-wraps-pre",
+  "testdata/conformance/cases/highlighters.json#html-hl-output-no-pre-trims",
+]
+
+[[ability]]
+id = "highlighter.cli"
+upstream = "CliHighlighter ANSI escape sequences, custom escape map overrides, and trailing newline output"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceHighlighters",
+  "conformance_test.go::TestConformanceFormat",
+  "sqlformatter_test.go::TestCLIHighlighterOptions",
+  "testdata/conformance/cases/format.json#fmt-cli-custom-escape-sequences",
+  "testdata/conformance/cases/highlighters.json#cli-hl-token-reserved",
+  "testdata/conformance/cases/highlighters.json#cli-hl-token-whitespace-unwrapped",
+  "testdata/conformance/cases/highlighters.json#cli-hl-token-paren-unwrapped",
+  "testdata/conformance/cases/highlighters.json#cli-hl-token-word-has-reset",
+  "testdata/conformance/cases/highlighters.json#cli-hl-error",
+  "testdata/conformance/cases/highlighters.json#cli-hl-error-message",
+  "testdata/conformance/cases/highlighters.json#cli-hl-output-appends-newline",
+]
+
+[[ability]]
+id = "highlighter.custom"
+upstream = "Highlighter interface for custom syntax highlighters"
+status = "covered"
+core = false
+tests = [
+  "sqlformatter_test.go::TestCustomHighlighter",
+]
+
+# ---------------------------------------------------------------------------
+# CLI script
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "cli.binary"
+upstream = "bin/sql-formatter PHP CLI script reading from argv or stdin"
+status = "diverged"
+core = false
+reason = "This library package does not install a standalone bin/sql-formatter PHP script; format queries via the library API or the Laravel adapter."

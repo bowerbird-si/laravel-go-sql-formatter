@@ -1,0 +1,2 @@
+go test fuzz v1
+string("-- line comment\nSELECT /* block\ncomment */ `col`, [col2], 'it''s \\'ok\\'' FROM t # hash\nWHERE j #> '{a}' AND s ~* 're';")

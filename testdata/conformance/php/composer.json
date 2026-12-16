@@ -1,6 +1,6 @@
 {
-    "name": "bowerbird-si/laravel-go-sql-formatter-conformance",
-    "description": "The PHP oracle for laravel-go-sql-formatter's conformance fixtures.",
+    "name": "bowerbird-si/laravel-rust-sql-formatter-conformance",
+    "description": "The PHP oracle for laravel-rust-sql-formatter's conformance fixtures.",
     "type": "project",
     "license": "MIT",
     "require": {

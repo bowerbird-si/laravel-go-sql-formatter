@@ -1,0 +1,2 @@
+go test fuzz v1
+string("-- c\n))) SELECT 1;\nEND /* unclosed")

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("SELECT id, name FROM accounts WHERE active = 1 ORDER BY id DESC LIMIT 5, 10;")
