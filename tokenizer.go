@@ -188,7 +188,7 @@ func scanBacktickQuote(s string, pos int) (int, bool) {
 					i++
 					continue
 				}
-				return i + 1, true
+				return closingEnd(s, i), true
 			}
 		}
 		return n, true
@@ -199,13 +199,25 @@ func scanBacktickQuote(s string, pos int) (int, bool) {
 					i++
 					continue
 				}
-				return i + 1, true
+				return closingEnd(s, i), true
 			}
 		}
 		return n, true
 	default:
 		return 0, false
 	}
+}
+
+// closingEnd gives the end of a quoted token whose closing delimiter is at i.
+// In the upstream patterns the loop alternative `(?:`|$)` (also `'`, `"` and
+// `]`) takes a closing delimiter that is followed by `$`, and `$` matches
+// before a final newline. The loop then reads that newline as ordinary
+// content, so "a"\n is one quote token that includes the newline.
+func closingEnd(s string, i int) int {
+	if i+2 == len(s) && s[i+1] == '\n' {
+		return len(s)
+	}
+	return i + 1
 }
 
 func scanQuote(s string, pos int) (int, bool) {
@@ -225,7 +237,7 @@ func scanQuote(s string, pos int) (int, bool) {
 				i++
 				continue
 			}
-			return i + 1, true
+			return closingEnd(s, i), true
 		}
 	}
 	return n, true
@@ -294,9 +306,19 @@ func boundaryLen(s string, pos int) int {
 }
 
 func matchToplevel(upper string, pos int) (int, bool) {
+	// Upstream builds `UNION(?>\s+ALL|)` for the two-word keywords, with an
+	// atomic group. When the second word is there but fails its lookahead
+	// (`UNION ALLx`), the match does not fall back to the head alone, which
+	// then matches as a plain reserved word. Without the second word
+	// (`UNION SELECT`) the group matches nothing and the head is a top-level
+	// word of its own.
 	for _, phrase := range reservedToplevelMulti {
-		if end, ok := matchMultiWord(upper, pos, phrase); ok {
-			return end, true
+		if second, ok := secondWord(upper, pos, phrase[0], phrase[1]); ok {
+			end := second + len(phrase[1])
+			if atKeywordEnd(upper, end) {
+				return end, true
+			}
+			return 0, false
 		}
 	}
 	wordEnd := scanIdentEnd(upper, pos)
@@ -330,6 +352,23 @@ func matchNewline(upper string, pos int) (int, bool) {
 		return wordEnd, true
 	}
 	return 0, false
+}
+
+// secondWord reports whether upper at pos is head, then `\s+`, then the
+// start of second, and returns the offset of second.
+func secondWord(upper string, pos int, head, second string) (int, bool) {
+	cur := pos + len(head)
+	if cur > len(upper) || upper[pos:cur] != head {
+		return 0, false
+	}
+	wsStart := cur
+	for cur < len(upper) && isASCIISpace(upper[cur]) {
+		cur++
+	}
+	if cur == wsStart || !strings.HasPrefix(upper[cur:], second) {
+		return 0, false
+	}
+	return cur, true
 }
 
 func matchMultiWord(upper string, pos int, words []string) (int, bool) {

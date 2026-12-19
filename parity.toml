@@ -12,13 +12,13 @@ url = "https://github.com/doctrine/sql-formatter"
 [fixtures]
 # The fixtures come from their owner, the Rust port of doctrine/sql-formatter.
 # `scripts/kit parity sync` copies them into `path`; ability ids are shared.
-count = 104
-source = "github.com/bowerbird-si/laravel-rust-sql-formatter@26d5ef926d8942c6153e0422259459b96432a2e9:conformance"
+count = 144
+source = "github.com/bowerbird-si/laravel-rust-sql-formatter@b0461366aeb7674f9ec9d12d6a3e1d764229cab2:conformance"
 path = "testdata/conformance"
 
 [parity]
 level = "full"
-verified = 2026-12-16
+verified = 2026-12-19
 
 # ---------------------------------------------------------------------------
 # Tokenizer, Token, and Cursor
@@ -65,6 +65,14 @@ tests = [
   "testdata/conformance/cases/tokenizer.json#tok-backtick-and-brackets-escaped",
   "testdata/conformance/cases/tokenizer.json#tok-backtick-unclosed",
   "testdata/conformance/cases/tokenizer.json#tok-bracket-unclosed",
+  "testdata/conformance/cases/tokenizer.json#tok-quote-close-before-final-newline",
+  "testdata/conformance/cases/tokenizer.json#tok-double-quoted-close-before-final-newline",
+  "testdata/conformance/cases/tokenizer.json#tok-backtick-close-before-final-newline",
+  "testdata/conformance/cases/tokenizer.json#tok-bracket-close-before-final-newline",
+  "testdata/conformance/cases/tokenizer.json#tok-quote-close-before-space-then-newline",
+  "testdata/conformance/cases/tokenizer.json#tok-quote-close-before-two-newlines",
+  "testdata/conformance/cases/tokenizer.json#tok-quote-close-before-crlf",
+  "testdata/conformance/cases/tokenizer.json#tok-escaped-and-doubled-closes-before-final-newline",
 ]
 
 [[ability]]
@@ -76,6 +84,8 @@ tests = [
   "conformance_test.go::TestConformanceTokenizer",
   "testdata/conformance/cases/tokenizer.json#tok-variables-all-forms",
   "testdata/conformance/cases/tokenizer.json#tok-lone-at-and-colon-and-cast",
+  "testdata/conformance/cases/tokenizer.json#tok-variable-quoted-name-close-before-final-newline",
+  "testdata/conformance/cases/tokenizer.json#tok-variable-starting-with-dot-or-dollar",
 ]
 
 [[ability]]
@@ -88,6 +98,8 @@ tests = [
   "sqlformatter_test.go::TestTokenizerEdgeCases",
   "testdata/conformance/cases/tokenizer.json#tok-numbers-decimal-hex-binary",
   "testdata/conformance/cases/tokenizer.json#tok-boundaries-and-tilde",
+  "testdata/conformance/cases/tokenizer.json#tok-number-gives-up-fraction",
+  "testdata/conformance/cases/tokenizer.json#tok-number-before-quote",
 ]
 
 [[ability]]
@@ -101,6 +113,11 @@ tests = [
   "testdata/conformance/cases/tokenizer.json#tok-character-set-lookbehind",
   "testdata/conformance/cases/tokenizer.json#tok-multiword-keywords-extra-whitespace",
   "testdata/conformance/cases/tokenizer.json#tok-functions-require-open-paren",
+  "testdata/conformance/cases/tokenizer.json#tok-two-word-keyword-second-word-not-delimited",
+  "testdata/conformance/cases/tokenizer.json#tok-two-word-keyword-head-without-second-word",
+  "testdata/conformance/cases/tokenizer.json#tok-join-keyword-second-word-not-delimited",
+  "testdata/conformance/cases/tokenizer.json#tok-character-set-after-leading-whitespace",
+  "testdata/conformance/cases/tokenizer.json#tok-long-word-longer-than-keyword-buffer",
 ]
 
 [[ability]]
@@ -113,6 +130,7 @@ tests = [
   "sqlformatter_test.go::TestTokenAndCursor",
   "testdata/conformance/cases/tokenizer.json#token-methods-extra-whitespace-true",
   "testdata/conformance/cases/tokenizer.json#token-methods-extra-whitespace-false",
+  "testdata/conformance/cases/tokenizer.json#token-methods-tab-only-whitespace",
 ]
 
 [[ability]]
@@ -144,6 +162,8 @@ tests = [
   "testdata/conformance/cases/format.json#fmt-tab-in-literal-replaced-by-indent",
   "testdata/conformance/cases/format.json#fmt-update-with-subquery",
   "testdata/conformance/cases/format.json#fmt-union-all",
+  "testdata/conformance/cases/format.json#fmt-quote-close-before-final-newline-html",
+  "testdata/conformance/cases/format.json#fmt-quote-close-before-final-newline-cli",
 ]
 
 [[ability]]
@@ -160,6 +180,9 @@ tests = [
   "testdata/conformance/cases/format.json#fmt-unbalanced-parens-html",
   "testdata/conformance/cases/format.json#fmt-unbalanced-parens-cli",
   "testdata/conformance/cases/format.json#fmt-over-250-tokens-in-parens-forces-block",
+  "testdata/conformance/cases/format.json#fmt-inline-parens-comma-wrap-at-thirty-bytes",
+  "testdata/conformance/cases/format.json#fmt-inline-parens-length-thirty-one",
+  "testdata/conformance/cases/format.json#fmt-inline-parens-two-hundred-fifty-tokens",
 ]
 
 [[ability]]
@@ -195,6 +218,10 @@ tests = [
   "testdata/conformance/cases/format.json#fmt-multiline-left-outer-join-html",
   "testdata/conformance/cases/format.json#fmt-postgres-operators-and-cast",
   "testdata/conformance/cases/format.json#fmt-straight-join-and-dot-keywords",
+  "testdata/conformance/cases/format.json#fmt-two-word-keyword-second-word-not-delimited",
+  "testdata/conformance/cases/format.json#fmt-number-gives-up-fraction-html",
+  "testdata/conformance/cases/format.json#fmt-keyword-with-tab-whitespace",
+  "testdata/conformance/cases/format.json#fmt-trim-strips-nul",
   "testdata/conformance/cases/format.json#fmt-default-character-set",
 ]
 
@@ -212,6 +239,11 @@ tests = [
   "testdata/conformance/cases/highlight.json#hl-basic-null-passthrough",
   "testdata/conformance/cases/highlight.json#hl-empty-html",
   "testdata/conformance/cases/highlight.json#hl-empty-cli",
+  "testdata/conformance/cases/highlight.json#hl-html-quote-close-before-final-newline",
+  "testdata/conformance/cases/highlight.json#hl-cli-quote-close-before-final-newline",
+  "testdata/conformance/cases/highlight.json#hl-html-truncated-and-invalid-multibyte-sequences",
+  "testdata/conformance/cases/highlight.json#hl-html-trims-nul",
+  "testdata/conformance/cases/highlight.json#hl-html-latin1-entities",
 ]
 
 [[ability]]
@@ -229,6 +261,7 @@ tests = [
   "testdata/conformance/cases/compress.json#cmp-postgres-hash-operators-preserved",
   "testdata/conformance/cases/compress.json#cmp-unclosed-block-comment-stripped",
   "testdata/conformance/cases/compress.json#cmp-comments-only",
+  "testdata/conformance/cases/compress.json#cmp-trailing-nul",
 ]
 
 [[ability]]
@@ -237,6 +270,33 @@ upstream = "SqlFormatter::__construct(null) automatic PHP_SAPI === 'cli' highlig
 status = "diverged"
 core = false
 reason = "Go has no PHP_SAPI runtime switch; callers select NullHighlighter, HTMLHighlighter, or CLIHighlighter explicitly (New(nil) defaults to HTMLHighlighter), or configure the default highlighter in the Laravel adapter."
+
+[[ability]]
+id = "formatter.format_stray_token_after_statement"
+upstream = "SqlFormatter::format() when a stray token lowers the indentation below zero right after a newline, such as ) after a;) or END after SELECT a;"
+status = "diverged"
+core = false
+reason = "PHP 8 throws ValueError there: it repeats the indentation tab a negative number of times. This port returns the text formatted so far and marks the stray token as an error, as it does for every unmatched token."
+tests = [
+  "conformance_test.go::TestConformanceFormat",
+  "sqlformatter_test.go::TestStrayTokenAfterStatementReturnsText",
+  "testdata/conformance/cases/format.json#fmt-stray-close-after-statement",
+  "testdata/conformance/cases/format.json#fmt-stray-end-after-statement",
+  "testdata/conformance/cases/format.json#fmt-stray-when-after-statement-html",
+  "testdata/conformance/cases/format.json#fmt-stray-end-loop-after-statement-cli",
+]
+
+[[ability]]
+id = "formatter.format_deep_nesting"
+upstream = "SqlFormatter::format() indents every line by the full nesting depth"
+status = "diverged"
+core = false
+reason = "PHP writes the full depth on every line, so n nested parentheses produce about n²/2 bytes of indentation. This port caps indentation at 128 levels (MaxIndentDepth): deeper lines keep 128 indent strings, and nothing else changes."
+tests = [
+  "conformance_test.go::TestConformanceFormat",
+  "sqlformatter_test.go::TestIndentationIsCapped",
+  "testdata/conformance/cases/format.json#fmt-indent-depth-capped",
+]
 
 # ---------------------------------------------------------------------------
 # Highlighters
@@ -314,6 +374,19 @@ tests = [
 # ---------------------------------------------------------------------------
 # CLI script
 # ---------------------------------------------------------------------------
+
+[[ability]]
+id = "highlighter.html_error_value"
+upstream = "HtmlHighlighter::highlightError() and highlightErrorMessage() put their value into the span unescaped"
+status = "diverged"
+core = false
+reason = "PHP does not escape the value, so a direct call with untrusted text can inject HTML. This port escapes it with the same HTML 4.01 entities as every other token. Formatter.Format only passes ) and a constant warning, so its output does not change."
+tests = [
+  "conformance_test.go::TestConformanceHighlighters",
+  "sqlformatter_test.go::TestHTMLHighlighterEscapesErrorValues",
+  "testdata/conformance/cases/highlighters.json#html-hl-error-escapes-html",
+  "testdata/conformance/cases/highlighters.json#html-hl-error-message-escapes-html",
+]
 
 [[ability]]
 id = "cli.binary"

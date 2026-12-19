@@ -15,6 +15,16 @@ const Version = "0.1.0"
 // (PHP's SqlFormatter::format() default $indentString = '  ').
 const DefaultIndent = "  "
 
+// MaxIndentDepth is the largest indentation depth that
+// [Formatter.FormatWithIndent] emits.
+//
+// Every nesting level adds one indent string to each following line, so
+// without a limit n nested opening parentheses would produce about n²/2
+// bytes of indentation, as in PHP. Lines deeper than this many levels keep
+// this many indent strings; the rest of the output does not change. PHP has
+// no such limit.
+const MaxIndentDepth = 128
+
 type indentType uint8
 
 const (
@@ -80,7 +90,7 @@ func (f *Formatter) FormatWithIndent(sql, indent string) string {
 	clauseLimit := false
 
 	appendTabs := func(level int) {
-		for range max(level, 0) {
+		for range min(max(level, 0), MaxIndentDepth) {
 			ret = append(ret, '\t')
 		}
 	}
@@ -100,11 +110,17 @@ func (f *Formatter) FormatWithIndent(sql, indent string) string {
 		}
 		indentLevel--
 
+		// PHP 8 throws ValueError when the level drops below zero right after
+		// a newline (as for "a;)"), because it then repeats the tab a negative
+		// number of times. This port keeps the text formatted so far and the
+		// caller marks the unmatched token (see "Differences from PHP").
 		if indentLevel < 0 {
 			return
 		}
 
-		tailLen := indentLevel + 2
+		// The last line is indented one level deeper than the new level.
+		lineTabs := min(indentLevel+1, MaxIndentDepth)
+		tailLen := lineTabs + 1
 		var lastPossiblyIndentLine []byte
 		if tailLen >= len(ret) {
 			lastPossiblyIndentLine = ret
@@ -116,7 +132,7 @@ func (f *Formatter) FormatWithIndent(sql, indent string) string {
 			return
 		}
 
-		rtrimLength := indentLevel + 1
+		rtrimLength := lineTabs
 		for rtrimLength+2 <= len(ret) && ret[len(ret)-(rtrimLength+2)] == '\n' {
 			rtrimLength++
 		}
@@ -173,7 +189,7 @@ func (f *Formatter) FormatWithIndent(sql, indent string) string {
 		// Display comments directly where they appear in the source.
 		if token.IsOfType(TokenComment, TokenBlockComment) {
 			if token.IsOfType(TokenBlockComment) {
-				indentTabs := strings.Repeat("\t", max(indentLevel, 0))
+				indentTabs := strings.Repeat("\t", min(max(indentLevel, 0), MaxIndentDepth))
 				ret = trimRightBytes(ret, ' ', '\t')
 				ret = append(ret, '\n')
 				ret = append(ret, indentTabs...)

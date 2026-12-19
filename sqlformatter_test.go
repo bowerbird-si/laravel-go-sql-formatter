@@ -429,3 +429,118 @@ func TestFormatWithIndentAndMalformedInputsDoNotPanic(t *testing.T) {
 		}
 	}
 }
+
+func TestIndentationIsCapped(t *testing.T) {
+	t.Parallel()
+
+	const depth = 300
+	sql := "SELECT " + strings.Repeat("(", depth) + "1" + strings.Repeat(")", depth)
+	tabs := func(level int) string {
+		if level > sqlformatter.MaxIndentDepth {
+			level = sqlformatter.MaxIndentDepth
+		}
+		return strings.Repeat("\t", level)
+	}
+
+	// Every line of the opening half is indented one level more than the one before, up to the cap;
+	// the closing half steps back through the same levels. The innermost "(1)" stays inline.
+	var want strings.Builder
+	want.WriteString("SELECT")
+	for level := 1; level < depth; level++ {
+		want.WriteString("\n" + tabs(level) + "(")
+	}
+	want.WriteString("\n" + tabs(depth) + "(1)")
+	for level := depth - 1; level >= 1; level-- {
+		want.WriteString("\n" + tabs(level) + ")")
+	}
+
+	f := sqlformatter.New(sqlformatter.NewNullHighlighter())
+	got := f.FormatWithIndent(sql, "\t")
+	if got != want.String() {
+		t.Fatalf("Format capped indentation mismatch (got len %d, want len %d)", len(got), want.Len())
+	}
+	// PHP's output here has about depth² indentation bytes; this one grows linearly with the input.
+	if bound := (2*depth + 1) * (sqlformatter.MaxIndentDepth + 3); len(got) > bound {
+		t.Fatalf("Format returned %d bytes, more than %d", len(got), bound)
+	}
+}
+
+func TestStrayTokenAfterStatementReturnsText(t *testing.T) {
+	t.Parallel()
+
+	// PHP 8 throws ValueError for each of these but the last: the stray token lowers the indentation
+	// below zero right after a newline. The fixtures record that; the port keeps the text formatted
+	// so far and marks the stray token as it does for every unmatched token. Without the newline
+	// before it ("a)") the stray token is on the current line and PHP does not throw either.
+	plain := sqlformatter.New(sqlformatter.NewNullHighlighter())
+	cli := sqlformatter.New(sqlformatter.NewCLIHighlighter())
+	htmlNoPre := sqlformatter.New(sqlformatter.NewHTMLHighlighter(sqlformatter.WithUsePre(false)))
+	for _, tc := range []struct{ name, got, want string }{
+		{"a;)", plain.Format("a;)"), "a;\n\n)"},
+		{"a)", plain.Format("a)"), "a)"},
+		{"SELECT a; ELSE b", plain.Format("SELECT a; ELSE b"), "SELECT\n  a;\n\nELSE\nb WARNING: unclosed parentheses or section"},
+		{"SELECT 1; )", htmlNoPre.Format("SELECT 1; )"), "<span style=\"font-weight:bold;\">SELECT</span>\n  <span style=\"color: green;\">1</span><span >;</span>\n\n\n<span style=\"background-color: red;\">)</span>"},
+		{"x; END LOOP", cli.Format("x; END LOOP"), "x\x1b[0m;\x1b[0m\n\n\x1b[37mEND\x1b[0m LOOP\x1b[0m\n"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("%s:\ngot:  %q\nwant: %q", tc.name, tc.got, tc.want)
+		}
+	}
+}
+
+func TestClosingQuoteTakesFinalNewline(t *testing.T) {
+	t.Parallel()
+
+	// In the upstream patterns `$` also matches before a final newline, so the closing quote is
+	// followed by the newline inside the token.
+	for _, tc := range []struct {
+		sql      string
+		wantType sqlformatter.TokenType
+		want     string
+	}{
+		{"SELECT 'a'\n", sqlformatter.TokenQuote, "'a'\n"},
+		{"SELECT \"a\"\n", sqlformatter.TokenQuote, "\"a\"\n"},
+		{"SELECT `a`\n", sqlformatter.TokenBacktickQuote, "`a`\n"},
+		{"SELECT [a]\n", sqlformatter.TokenBacktickQuote, "[a]\n"},
+		{"SELECT @'a'\n", sqlformatter.TokenVariable, "@'a'\n"},
+	} {
+		tokens := collectTokens(sqlformatter.Tokenize(tc.sql))
+		last := tokens[len(tokens)-1]
+		if last.Type() != tc.wantType || last.Value() != tc.want {
+			t.Errorf("%q: last token = (%v, %q), want (%v, %q)", tc.sql, last.Type(), last.Value(), tc.wantType, tc.want)
+		}
+	}
+
+	// Any other trailing byte leaves the quote closed and the whitespace a token of its own.
+	for _, tc := range []struct{ sql, quote, trailing string }{
+		{"SELECT 'a' \n", "'a'", " \n"},
+		{"SELECT 'a'\n\n", "'a'", "\n\n"},
+		{"SELECT 'a'\r\n", "'a'", "\r\n"},
+	} {
+		tokens := collectTokens(sqlformatter.Tokenize(tc.sql))
+		quote, ws := tokens[len(tokens)-2], tokens[len(tokens)-1]
+		if quote.Type() != sqlformatter.TokenQuote || quote.Value() != tc.quote ||
+			ws.Type() != sqlformatter.TokenWhitespace || ws.Value() != tc.trailing {
+			t.Errorf("%q: last tokens = (%v, %q), (%v, %q)", tc.sql, quote.Type(), quote.Value(), ws.Type(), ws.Value())
+		}
+	}
+}
+
+func TestHTMLHighlighterEscapesErrorValues(t *testing.T) {
+	t.Parallel()
+
+	// PHP's HtmlHighlighter::highlightError() puts its value into the span unescaped. This port
+	// escapes it like every other token: the fixture records PHP's output, differences.json this one.
+	h := sqlformatter.NewHTMLHighlighter()
+	custom := sqlformatter.NewHTMLHighlighter(sqlformatter.WithHTMLAttribute(sqlformatter.HighlightError, `class="x"`))
+	for _, tc := range []struct{ name, got, want string }{
+		{"error", h.HighlightError(`<img src=x onerror=alert(1)> & "q"`), "\n<span style=\"background-color: red;\">&lt;img src=x onerror=alert(1)&gt; &amp; &quot;q&quot;</span>"},
+		{"message", h.HighlightErrorMessage("a <b> & c"), "\n<span style=\"background-color: red;\">a &lt;b&gt; &amp; c</span>"},
+		{"the ) Formatter.Format passes", h.HighlightError(")"), "\n<span style=\"background-color: red;\">)</span>"},
+		{"custom attribute", custom.HighlightError("<b>"), "\n<span class=\"x\">&lt;b&gt;</span>"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("%s:\ngot:  %q\nwant: %q", tc.name, tc.got, tc.want)
+		}
+	}
+}

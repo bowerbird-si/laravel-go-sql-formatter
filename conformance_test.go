@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	sqlformatter "github.com/bowerbird-si/laravel-go-sql-formatter"
@@ -88,6 +89,12 @@ func buildTestHighlighter(t *testing.T, kind string, htmlAttrs map[string]string
 
 func assertStringOutput(t *testing.T, id, got string, binary bool, rawOut json.RawMessage) {
 	t.Helper()
+	if port, differs := portDifferences(t)[id]; differs {
+		if got != port {
+			t.Fatalf("%s:\ngot:  %q\nport output (differences.json): %q", id, got, port)
+		}
+		return
+	}
 	if binary {
 		var want struct {
 			OutputHex string `json:"output_hex"`
@@ -109,6 +116,75 @@ func assertStringOutput(t *testing.T, id, got string, binary bool, rawOut json.R
 	}
 	if got != want.Output {
 		t.Fatalf("%s:\ngot:  %q\nwant: %q", id, got, want.Output)
+	}
+}
+
+// portDifferences reads testdata/conformance/fixtures/differences.json: the port's output for
+// the cases where it differs from PHP on purpose.
+func portDifferences(t *testing.T) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "conformance", "fixtures", "differences.json"))
+	if err != nil {
+		t.Fatalf("read differences.json: %v", err)
+	}
+	var doc struct {
+		Cases []struct {
+			ID     string `json:"id"`
+			Output string `json:"output"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("unmarshal differences.json: %v", err)
+	}
+	out := make(map[string]string, len(doc.Cases))
+	for _, c := range doc.Cases {
+		out[c.ID] = c.Output
+	}
+	return out
+}
+
+// capIndentation caps the leading indentation of every line at MaxIndentDepth indent strings:
+// what this port emits where PHP writes the full nesting depth (formatter.format_deep_nesting).
+func capIndentation(php, indent string) string {
+	if indent == "" {
+		return php
+	}
+	lines := strings.Split(php, "\n")
+	for i, line := range lines {
+		depth := 0
+		for strings.HasPrefix(line, indent) {
+			line = line[len(indent):]
+			depth++
+		}
+		if depth > sqlformatter.MaxIndentDepth {
+			depth = sqlformatter.MaxIndentDepth
+		}
+		lines[i] = strings.Repeat(indent, depth) + line
+	}
+	return strings.Join(lines, "\n")
+}
+
+func TestEveryListedDifferenceIsADifference(t *testing.T) {
+	t.Parallel()
+
+	differences := portDifferences(t)
+	for _, group := range []string{"tokenizer", "format", "highlight", "compress", "highlighters"} {
+		for _, tc := range loadFixtureGroup(t, group) {
+			port, listed := differences[tc.ID]
+			if !listed {
+				continue
+			}
+			delete(differences, tc.ID)
+			var php struct {
+				Output string `json:"output"`
+			}
+			if err := json.Unmarshal(tc.Out, &php); err == nil && php.Output != "" && php.Output == port {
+				t.Errorf("%s: PHP and the port agree, so it does not belong in differences.json", tc.ID)
+			}
+		}
+	}
+	for id := range differences {
+		t.Errorf("differences.json names the unknown case %s", id)
 	}
 }
 
@@ -272,10 +348,31 @@ func TestConformanceFormat(t *testing.T) {
 			f := sqlformatter.New(buildTestHighlighter(t, args.Highlighter, args.HTMLAttributes, args.UsePre, args.EscapeSequences))
 			sql := resolveSQL(t, args.SQL, args.SQLHex)
 			var got string
+			indent := sqlformatter.DefaultIndent
 			if args.Indent != nil {
-				got = f.FormatWithIndent(sql, *args.Indent)
+				indent = *args.Indent
+				got = f.FormatWithIndent(sql, indent)
 			} else {
 				got = f.Format(sql)
+			}
+
+			// Where PHP 8 throws ValueError, the fixture records that and the port returns text
+			// instead (formatter.format_stray_token_after_statement).
+			var thrown struct {
+				Exception string `json:"exception"`
+			}
+			if err := json.Unmarshal(tc.Out, &thrown); err != nil {
+				t.Fatalf("%s: unmarshal out: %v", tc.ID, err)
+			}
+			if thrown.Exception != "" && thrown.Exception != "ValueError" {
+				t.Fatalf("%s: the fixture records %s", tc.ID, thrown.Exception)
+			}
+			var php struct {
+				Output string `json:"output"`
+			}
+			if err := json.Unmarshal(tc.Out, &php); err == nil && got == capIndentation(php.Output, indent) {
+				// The case nested deeper than MaxIndentDepth.
+				return
 			}
 			assertStringOutput(t, tc.ID, got, args.BinaryOutput, tc.Out)
 		})

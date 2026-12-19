@@ -1,7 +1,7 @@
 # laravel-go-sql-formatter
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-sql-formatter/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-sql-formatter/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-sql-formatter/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20104%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-sql-formatter/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-sql-formatter/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-sql-formatter/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20144%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`doctrine/sql-formatter`](https://github.com/doctrine/sql-formatter) 1.5.4: linear-time SQL tokenizer, pretty-printer, HTML and CLI/ANSI highlighters, and query compressor with comment stripping.
@@ -53,7 +53,7 @@ Follows [doctrine/sql-formatter](https://github.com/doctrine/sql-formatter) 1.5.
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 20 | 18 | 2 | 0 | 104 | 2026-12-16 |
+| full | 23 | 18 | 5 | 0 | 144 | 2026-12-19 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-sql-formatter/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
@@ -62,6 +62,9 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 - **Default highlighter selection (`formatter.default_highlighter`):** PHP's `new SqlFormatter()` inspects `PHP_SAPI === 'cli'` to choose between `CliHighlighter` and `HtmlHighlighter`. Go has no `PHP_SAPI` runtime switch; callers select `NewHTMLHighlighter()`, `NewCLIHighlighter()`, or `NewNullHighlighter()` explicitly (`sqlformatter.New(nil)` defaults to `NewHTMLHighlighter()`), or set `SQL_FORMATTER_HIGHLIGHTER` in the Laravel adapter.
 - **Standalone CLI script (`cli.binary`):** Upstream ships a PHP script at `bin/sql-formatter`. This Go library package does not install a standalone CLI binary; format queries via the library API or the `laravelsqlformatter` adapter.
+- **A stray token after a statement (`formatter.format_stray_token_after_statement`):** PHP 8 throws `ValueError` from `format()` when a stray token lowers the indentation below zero right after a newline: `)` in `a;)`, `END` in `SELECT a; END`, or `WHEN` in `SELECT 1; WHEN a THEN b`. This port returns the text formatted so far and marks the stray token as an error, as it does for every unmatched `)`.
+- **Escaped error values (`highlighter.html_error_value`):** PHP's `HtmlHighlighter::highlightError()` and `highlightErrorMessage()` put their value into the `<span>` unescaped. This port escapes it with the same HTML 4.01 entities as every other token. `Formatter.Format` only passes `)` and a constant warning to them, so its output does not change.
+- **Deep nesting (`formatter.format_deep_nesting`):** PHP indents every line by the full nesting depth, so `n` nested parentheses produce about `n²/2` bytes of indentation. This port caps the indentation at 128 levels (`MaxIndentDepth`). Deeper lines keep 128 indent strings; nothing else changes.
 
 ## Installation and configuration
 
@@ -72,11 +75,11 @@ Install the module with `go get github.com/bowerbird-si/laravel-go-sql-formatter
 <!-- kit:compatibility -->
 | Module | Framework | Lowest supported | Latest tested | Go |
 | --- | --- | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-sql-formatter` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
+| `github.com/bowerbird-si/laravel-go-sql-formatter` | `go.laravel.com` v0.4.0 | v0.4.0 | v0.4.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-29 tests · 104 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+34 tests · 144 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

@@ -11,6 +11,8 @@ Configure `Formatter`, built-in and custom `Highlighter` implementations, `Token
 - `Highlight(sql)` highlights tokens while preserving all original whitespace.
 - `Compress(sql)` strips line (`--`, `#`) and block (`/* ... */`) comments and collapses whitespace runs to single spaces. You can also call the package-level `sqlformatter.Compress(sql)`.
 
+`Format` indents each line by its nesting depth, capped at 128 levels (`MaxIndentDepth`), so the output stays proportional to the input even for deeply nested SQL. PHP indents by the full depth; see [Migrating from PHP](migrating-from-php.md#deliberate-differences-from-php).
+
 ## Highlighters
 
 ### HTMLHighlighter

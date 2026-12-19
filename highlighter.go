@@ -224,18 +224,21 @@ func (h *HTMLHighlighter) HighlightToken(tokenType TokenType, value string) stri
 	return "<span " + attrs + ">" + escaped + "</span>"
 }
 
-// HighlightError wraps value in an error <span> preceded by a newline, matching
-// PHP's HtmlHighlighter::highlightError().
+// HighlightError escapes value like every other token and wraps it in an
+// error <span> preceded by a newline. PHP's HtmlHighlighter::highlightError()
+// leaves the value unescaped; this is a documented difference from PHP
+// (parity.toml row highlighter.html_error_value). Formatter.Format only
+// passes ")" and a constant warning, so formatted output does not change.
 func (h *HTMLHighlighter) HighlightError(value string) string {
 	var errAttr string
 	if h != nil {
 		errAttr = h.attributes[HighlightError]
 	}
-	return "\n<span " + errAttr + ">" + value + "</span>"
+	return "\n<span " + errAttr + ">" + htmlEntitiesCompatIgnore(value) + "</span>"
 }
 
-// HighlightErrorMessage delegates to [HTMLHighlighter.HighlightError], matching
-// PHP's HtmlHighlighter::highlightErrorMessage().
+// HighlightErrorMessage escapes value and delegates to
+// [HTMLHighlighter.HighlightError].
 func (h *HTMLHighlighter) HighlightErrorMessage(value string) string {
 	return h.HighlightError(value)
 }
