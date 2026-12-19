@@ -5,7 +5,7 @@ Install `laravel-go-sql-formatter`, format and compress a SQL query with the std
 ## Prerequisites
 
 - Go 1.27 or newer
-- `go.laravel.com` v0.3.0 (only if you import `laravelsqlformatter`)
+- `go.laravel.com` v0.4.0 (only if you import `laravelsqlformatter`)
 
 ## Install
 
