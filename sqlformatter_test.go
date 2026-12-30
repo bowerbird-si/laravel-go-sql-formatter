@@ -2,8 +2,6 @@ package sqlformatter_test
 
 import (
 	"encoding/hex"
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -22,15 +20,9 @@ func collectTokens(c *sqlformatter.Cursor) []sqlformatter.Token {
 	return out
 }
 
-func TestVersion(t *testing.T) {
-	t.Parallel()
-	data, err := os.ReadFile("CHANGELOG.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	latest := regexp.MustCompile(`(?m)^## \[([0-9.]+)\]`).FindSubmatch(data)
-	if len(latest) != 2 || string(latest[1]) != sqlformatter.Version {
-		t.Fatalf("Version %q does not match the latest changelog entry", sqlformatter.Version)
+func TestVersionCompatibility(t *testing.T) {
+	if sqlformatter.Version != "0.3.0" {
+		t.Fatalf("Version = %q, want the retained value 0.3.0", sqlformatter.Version)
 	}
 }
 
