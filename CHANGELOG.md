@@ -6,6 +6,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Changed
 
 - **Breaking:** The Laravel adapter defaults to plain text. Set `SQL_FORMATTER_HIGHLIGHTER=html` for HTML. Use `SQL_FORMATTER_INDENT` for literal indentation. The adapter reads `SQL_FORMATTER_INDENT_SPACES` only when the literal setting is absent.

@@ -79,7 +79,7 @@ Install the module with `go get github.com/bowerbird-si/laravel-go-sql-formatter
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-34 tests · 144 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+35 tests · 144 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
