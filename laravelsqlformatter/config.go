@@ -21,7 +21,7 @@ var ErrConfiguration = errors.New("laravelsqlformatter: invalid configuration")
 type HighlighterKind string
 
 const (
-	// HighlighterHTML selects [*sqlformatter.HTMLHighlighter] (default).
+	// HighlighterHTML selects [*sqlformatter.HTMLHighlighter].
 	HighlighterHTML HighlighterKind = "html"
 
 	// HighlighterCLI selects [*sqlformatter.CLIHighlighter].
@@ -38,10 +38,13 @@ const (
 )
 
 // Config holds settings for the Laravel for Go SQL formatter [Service]. Start
-// with [DefaultConfig] to use doctrine/sql-formatter 1.5.4 defaults.
+// with [DefaultConfig] for the Laravel defaults.
 type Config struct {
-	// Highlighter selects the built-in highlighter: [HighlighterHTML] ("html",
-	// default), [HighlighterCLI] ("cli"), or [HighlighterNone] ("none" / "plain")
+	// MaxLoggedSQLBytes caps input to Service.FormatLoggedQuery. Zero disables truncation.
+	MaxLoggedSQLBytes uint
+
+	// Highlighter selects the built-in highlighter: [HighlighterHTML] ("html"),
+	// [HighlighterCLI] ("cli"), or [HighlighterNone] ("none" / "plain", default)
 	// via SQL_FORMATTER_HIGHLIGHTER. In Go code, [HighlighterNull] ("null") is
 	// also accepted.
 	Highlighter HighlighterKind
@@ -69,13 +72,13 @@ type Config struct {
 	CLIEscapeSequences map[string]string
 }
 
-// DefaultConfig returns a [Config] populated with doctrine/sql-formatter 1.5.4
-// defaults: HTML highlighting with <pre> enabled and two-space indentation.
+// DefaultConfig selects plain text, two spaces and a 64 KiB logged query limit.
 func DefaultConfig() Config {
 	return Config{
-		Highlighter: HighlighterHTML,
-		Indent:      sqlformatter.DefaultIndent,
-		HTMLUsePre:  true,
+		Highlighter:       HighlighterNone,
+		MaxLoggedSQLBytes: 64 << 10,
+		Indent:            sqlformatter.DefaultIndent,
+		HTMLUsePre:        true,
 	}
 }
 
@@ -90,7 +93,7 @@ func (c Config) Clone() Config {
 // [sqlformatter.Highlighter].
 func (c Config) BuildHighlighter() (sqlformatter.Highlighter, error) {
 	switch c.Highlighter {
-	case "", HighlighterHTML:
+	case HighlighterHTML:
 		opts := []sqlformatter.HTMLOption{
 			sqlformatter.WithUsePre(c.HTMLUsePre),
 		}
@@ -104,7 +107,7 @@ func (c Config) BuildHighlighter() (sqlformatter.Highlighter, error) {
 			opts = append(opts, sqlformatter.WithEscapeSequences(c.CLIEscapeSequences))
 		}
 		return sqlformatter.NewCLIHighlighter(opts...), nil
-	case HighlighterNone, HighlighterNull, "plain":
+	case "", HighlighterNone, HighlighterNull, "plain":
 		return sqlformatter.NewNullHighlighter(), nil
 	default:
 		return nil, fmt.Errorf("%w: unknown highlighter %q (expected %q, %q, or %q)",
@@ -128,15 +131,18 @@ func (c *Config) readFrom(env *config.Env) {
 		return
 	}
 	c.Highlighter = env.Value("SQL_FORMATTER_HIGHLIGHTER", c.Highlighter, parseHighlighterKind)
-	if _, ok := env.Lookup("SQL_FORMATTER_INDENT_SPACES"); ok {
+	if v, ok := env.Lookup("SQL_FORMATTER_INDENT"); ok {
+		c.Indent = v
+	} else if _, ok := env.Lookup("SQL_FORMATTER_INDENT_SPACES"); ok {
 		spaces := env.Value("SQL_FORMATTER_INDENT_SPACES", -1, parseIndentSpaces)
 		if spaces >= 0 {
 			c.Indent = strings.Repeat(" ", spaces)
 		}
 	}
-	if v, ok := env.Lookup("SQL_FORMATTER_INDENT"); ok {
-		c.Indent = v
-	}
+	c.MaxLoggedSQLBytes = env.Value("SQL_FORMATTER_MAX_LOGGED_SQL_BYTES", c.MaxLoggedSQLBytes, func(raw string) (uint, error) {
+		n, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+		return uint(n), err
+	})
 	c.HTMLUsePre = env.Bool("SQL_FORMATTER_HTML_USE_PRE", c.HTMLUsePre)
 }
 

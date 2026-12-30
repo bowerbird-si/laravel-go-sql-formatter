@@ -87,10 +87,7 @@ func main() {
 	defer func() { _ = app.Close() }()
 
 	ctx := app.Context(context.Background())
-	formatted, err := laravelsqlformatter.Format(ctx, "SELECT id, name FROM accounts WHERE active = 1")
-	if err != nil {
-		panic(err)
-	}
+	formatted := laravelsqlformatter.Format(ctx, "SELECT id, name FROM accounts WHERE active = 1")
 	fmt.Println(formatted)
 }
 ```

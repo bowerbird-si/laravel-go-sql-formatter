@@ -51,10 +51,7 @@ func TestDefaultRegistration(t *testing.T) {
 				Routes: laravel.Routes{
 					API: func(route *routing.Router, _ *config.Config) {
 						route.Get("/sql", func(r *web.Request) *web.Response {
-							out, err := laravelsqlformatter.Format(r.Context(), "SELECT 1")
-							if err != nil {
-								return web.Fail(err)
-							}
+							out := laravelsqlformatter.Format(r.Context(), "SELECT 1")
 							return web.Text(out)
 						})
 					},
@@ -72,25 +69,22 @@ func TestDefaultRegistration(t *testing.T) {
 
 			rec := httptest.NewRecorder()
 			app.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://localhost/api/sql", nil))
-			wantBody := "<pre style=\"color: black; background-color: white;\"><span style=\"font-weight:bold;\">SELECT</span>\n  <span style=\"color: green;\">1</span></pre>"
+			wantBody := "SELECT\n  1"
 			if rec.Code != http.StatusOK || rec.Body.String() != wantBody {
 				t.Fatalf("GET /api/sql = (%d, %q), want (200, %q)", rec.Code, rec.Body.String(), wantBody)
 			}
 
-			hl, err := laravelsqlformatter.Highlight(ctx, "SELECT 1")
-			if err != nil || !strings.Contains(hl, "<pre") {
-				t.Fatalf("Highlight = (%q, %v)", hl, err)
+			hl := laravelsqlformatter.Highlight(ctx, "SELECT 1")
+			if hl != "SELECT 1" {
+				t.Fatalf("Highlight = %q", hl)
 			}
 
-			cmp, err := laravelsqlformatter.Compress(ctx, "-- comment\nSELECT  1")
-			if err != nil || cmp != "SELECT 1" {
-				t.Fatalf("Compress = (%q, %v)", cmp, err)
+			cmp := laravelsqlformatter.Compress(ctx, "-- comment\nSELECT  1")
+			if cmp != "SELECT 1" {
+				t.Fatalf("Compress = %q", cmp)
 			}
 
-			cur, err := laravelsqlformatter.Tokenize(ctx, "SELECT 1")
-			if err != nil {
-				t.Fatal(err)
-			}
+			cur := laravelsqlformatter.Tokenize(ctx, "SELECT 1")
 			tok, ok := cur.Next()
 			if !ok || tok.Value() != "SELECT" {
 				t.Fatalf("Tokenize first = (%#v, %v)", tok, ok)
@@ -117,19 +111,13 @@ func TestEnvironmentOverrides(t *testing.T) {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
 
-	out, err := laravelsqlformatter.Format(ctx, "SELECT a FROM t")
-	if err != nil {
-		t.Fatal(err)
-	}
+	out := laravelsqlformatter.Format(ctx, "SELECT a FROM t")
 	want := "SELECT\n    a\nFROM\n    t"
 	if out != want {
 		t.Fatalf("Format = %q, want %q", out, want)
 	}
 
-	custom, err := laravelsqlformatter.FormatWithIndent(ctx, "SELECT a FROM t", "\t")
-	if err != nil {
-		t.Fatal(err)
-	}
+	custom := laravelsqlformatter.FormatWithIndent(ctx, "SELECT a FROM t", "\t")
 	if wantTab := "SELECT\n\ta\nFROM\n\tt"; custom != wantTab {
 		t.Fatalf("FormatWithIndent = %q, want %q", custom, wantTab)
 	}
@@ -138,8 +126,9 @@ func TestEnvironmentOverrides(t *testing.T) {
 	quotedApp := startApp(t, laravel.Options{
 		Packages: []laravel.Package{laravelsqlformatter.New()},
 		Env: config.NewEnv(map[string]string{
-			"SQL_FORMATTER_HIGHLIGHTER": "plain",
-			"SQL_FORMATTER_INDENT":      `"\t"`,
+			"SQL_FORMATTER_HIGHLIGHTER":   "plain",
+			"SQL_FORMATTER_INDENT_SPACES": "invalid",
+			"SQL_FORMATTER_INDENT":        `"\t"`,
 		}),
 	})
 	quotedCfg := laravelsqlformatter.ConfigFrom(quotedApp.Context(t.Context()))
@@ -159,22 +148,23 @@ func TestCLIAndCustomAttributesOverrides(t *testing.T) {
 			}
 		})},
 	})
-	out, err := laravelsqlformatter.Highlight(cliApp.Context(t.Context()), "SELECT 1")
-	if err != nil || !strings.HasPrefix(out, "\x1b[33mSELECT\x1b[0m") {
-		t.Fatalf("CLI Highlight = (%q, %v)", out, err)
+	out := laravelsqlformatter.Highlight(cliApp.Context(t.Context()), "SELECT 1")
+	if !strings.HasPrefix(out, "\x1b[33mSELECT\x1b[0m") {
+		t.Fatalf("CLI Highlight = %q", out)
 	}
 
 	htmlApp := startApp(t, laravel.Options{
 		Packages: []laravel.Package{laravelsqlformatter.New(func(cfg *laravelsqlformatter.Config) {
+			cfg.Highlighter = laravelsqlformatter.HighlighterHTML
 			cfg.HTMLUsePre = false
 			cfg.HTMLAttributes = map[string]string{
 				sqlformatter.HighlightReserved: `class="kw"`,
 			}
 		})},
 	})
-	htmlOut, err := laravelsqlformatter.Highlight(htmlApp.Context(t.Context()), "SELECT 1")
-	if err != nil || htmlOut != `<span class="kw">SELECT</span> <span style="color: green;">1</span>` {
-		t.Fatalf("HTML Highlight = (%q, %v)", htmlOut, err)
+	htmlOut := laravelsqlformatter.Highlight(htmlApp.Context(t.Context()), "SELECT 1")
+	if htmlOut != `<span class="kw">SELECT</span> <span style="color: green;">1</span>` {
+		t.Fatalf("HTML Highlight = %q", htmlOut)
 	}
 }
 
@@ -187,6 +177,7 @@ func TestMalformedEnvironmentFailsStartup(t *testing.T) {
 		{"SQL_FORMATTER_INDENT_SPACES", "33"},
 		{"SQL_FORMATTER_INDENT_SPACES", "four"},
 		{"SQL_FORMATTER_HTML_USE_PRE", "maybe"},
+		{"SQL_FORMATTER_MAX_LOGGED_SQL_BYTES", "-1"},
 	} {
 		t.Run(tc.key+"/"+tc.value, func(t *testing.T) {
 			t.Parallel()
@@ -239,20 +230,20 @@ func TestNilReceiversAndIsolation(t *testing.T) {
 	if svc.Highlighter() != nil || svc.Formatter() != nil {
 		t.Fatal("nil service accessors should return nil")
 	}
-	if _, err := svc.Format("SELECT 1"); err == nil {
-		t.Fatal("expected error from nil service Format")
+	if svc.Format("SELECT 1") != "" {
+		t.Fatal("expected empty result from nil service Format")
 	}
-	if _, err := svc.FormatWithIndent("SELECT 1", "  "); err == nil {
-		t.Fatal("expected error from nil service FormatWithIndent")
+	if svc.FormatWithIndent("SELECT 1", "  ") != "" {
+		t.Fatal("expected empty result from nil service FormatWithIndent")
 	}
-	if _, err := svc.Highlight("SELECT 1"); err == nil {
-		t.Fatal("expected error from nil service Highlight")
+	if svc.Highlight("SELECT 1") != "" {
+		t.Fatal("expected empty result from nil service Highlight")
 	}
-	if _, err := svc.Compress("SELECT 1"); err == nil {
-		t.Fatal("expected error from nil service Compress")
+	if svc.Compress("SELECT 1") != "" {
+		t.Fatal("expected empty result from nil service Compress")
 	}
-	if _, err := svc.Tokenize("SELECT 1"); err == nil {
-		t.Fatal("expected error from nil service Tokenize")
+	if svc.Tokenize("SELECT 1") != nil {
+		t.Fatal("expected empty result from nil service Tokenize")
 	}
 
 	attrs := map[string]string{sqlformatter.HighlightReserved: `class="kw"`}
@@ -268,5 +259,34 @@ func TestNilReceiversAndIsolation(t *testing.T) {
 	}
 	if s.Highlighter() == nil || s.Formatter() == nil {
 		t.Fatal("expected non-nil Highlighter and Formatter")
+	}
+}
+
+func TestLoggedQuery(t *testing.T) {
+	cfg := laravelsqlformatter.DefaultConfig()
+	if cfg.MaxLoggedSQLBytes != 65536 {
+		t.Fatal(cfg)
+	}
+	app := startApp(t, laravel.Options{
+		Packages: []laravel.Package{laravelsqlformatter.New()},
+		Env: config.NewEnv(map[string]string{
+			"SQL_FORMATTER_MAX_LOGGED_SQL_BYTES": "3",
+		}),
+	})
+	svc := laravelsqlformatter.From(app.Context(t.Context()))
+	ms := 2.5
+	if got := svc.FormatLoggedQuery("abéx", &ms); got != "-- 2.50 ms\n"+svc.Format("ab /* truncated */") {
+		t.Fatal(got)
+	}
+	if got := svc.FormatLoggedQuery("abc", nil); got != "abc" {
+		t.Fatal(got)
+	}
+	cfg.MaxLoggedSQLBytes = 0
+	svc, err := cfg.Service()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := svc.FormatLoggedQuery("abéx", nil); got != svc.Format("abéx") {
+		t.Fatal(got)
 	}
 }

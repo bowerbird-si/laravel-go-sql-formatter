@@ -2,13 +2,9 @@
 
 Diagnose and fix common issues with Laravel environment configuration, HTML wrapping, unbalanced SQL warnings, and whitespace handling.
 
-## `SQL_FORMATTER_HIGHLIGHTER=null` falls back to HTML
+## The Laravel adapter prints plain text
 
-**Symptom:** Setting `SQL_FORMATTER_HIGHLIGHTER=null` in `.env` still produces `<pre>` HTML output instead of plain formatted SQL.
-
-**Cause:** `go.laravel.com/config` treats `""`, `null`, `(null)`, `empty`, and `(empty)` as unset environment variables, so `Config.Highlighter` stays at its default (`html`).
-
-**Fix:** Set `SQL_FORMATTER_HIGHLIGHTER=none` (or `plain`) in `.env`. In Go code callbacks, both `laravelsqlformatter.HighlighterNone` and `laravelsqlformatter.HighlighterNull` work.
+Plain text is the default. Set `SQL_FORMATTER_HIGHLIGHTER=html` for HTML. For plain output use `plain` or `none`. The framework treats `null` as unset.
 
 ## `SQL_FORMATTER_INDENT` with spaces is ignored
 

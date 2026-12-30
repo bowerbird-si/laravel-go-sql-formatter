@@ -6,6 +6,32 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** The Laravel adapter defaults to plain text. Set `SQL_FORMATTER_HIGHLIGHTER=html` for HTML. Use `SQL_FORMATTER_INDENT` for literal indentation. The adapter reads `SQL_FORMATTER_INDENT_SPACES` only when the literal setting is absent.
+- **Breaking:** Service methods and context helpers return a single result. A nil service returns an empty string or a nil cursor.
+
+### Added
+
+- `Service.FormatLoggedQuery` limits input to 64 KiB by default. Set `SQL_FORMATTER_MAX_LOGGED_SQL_BYTES=0` to disable truncation. Ordinary formatting has no input cap.
+
+### Fixed
+
+- `sqlformatter.Version` now matches the module release.
+
+### Migration from 0.2
+
+To keep HTML output, set `SQL_FORMATTER_HIGHLIGHTER=html`. Check for a nil service before calling it if you need to distinguish a missing service from empty output.
+
+Before:
+
+    html, err := service.Format(sql)
+    if err != nil { return err }
+
+After:
+
+    html := service.Format(sql)
+
 ## [0.2.0] - 2026-12-28
 
 Requires `go.laravel.com` v0.7.0 (was v0.4.0).

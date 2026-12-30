@@ -61,11 +61,16 @@ Register `laravelsqlformatter.New()` (or the zero value `&laravelsqlformatter.Pa
 
 | Environment variable | `Config` field | Default | Allowed values |
 | --- | --- | --- | --- |
-| `SQL_FORMATTER_HIGHLIGHTER` | `Highlighter` | `"html"` | `html`, `cli`, `none`, `plain` |
-| `SQL_FORMATTER_INDENT_SPACES` | `Indent` | `2` (`"  "`) | Integer `0` to `32` |
+| `SQL_FORMATTER_HIGHLIGHTER` | `Highlighter` | `"plain"` | `html`, `cli`, `none`, `plain` |
+| `SQL_FORMATTER_INDENT_SPACES` | `Indent` | `2` (`"  "`) | Legacy fallback, integer `0` to `32` |
 | `SQL_FORMATTER_INDENT` | `Indent` | `"  "` | Literal indent string (quote whitespace, e.g. `"    "`). Overrides `SQL_FORMATTER_INDENT_SPACES`. |
 | `SQL_FORMATTER_HTML_USE_PRE` | `HTMLUsePre` | `true` | `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off` |
+| `SQL_FORMATTER_MAX_LOGGED_SQL_BYTES` | `MaxLoggedSQLBytes` | `65536` | Non-negative integer. Zero disables truncation. |
 
 Invalid environment variables or unknown `Config.Highlighter` values fail application startup with an error wrapping `laravelsqlformatter.ErrConfiguration` (for `Config.Validate` / `NewService`) or the offending `SQL_FORMATTER_*` key name (for `app.Env().Err()`).
 
 For CSS class maps or custom ANSI sequences, configure `Config.HTMLAttributes` or `Config.CLIEscapeSequences` in a Go callback passed to `laravelsqlformatter.New(...)`.
+
+Use `laravelsqlformatter.From(ctx).FormatLoggedQuery(sql, nil)` for a log entry. Pass a pointer to a duration in milliseconds to add a timing header. The service limits the input to 64 KiB by default, keeps whole UTF-8 characters and adds `/* truncated */` before formatting. The rendered text can be longer. Ordinary `Format` calls use the full input.
+
+The adapter returns plain text by default. Choose HTML explicitly before inserting formatted SQL into an HTML page. Go strings can contain arbitrary bytes. The Rust adapter requires valid UTF-8 for formatting and compression.

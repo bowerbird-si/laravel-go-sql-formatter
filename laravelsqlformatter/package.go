@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
+	"unicode/utf8"
 
 	laravel "go.laravel.com"
 
@@ -25,7 +27,7 @@ type Service struct {
 func NewService(cfg Config) (*Service, error) {
 	cloned := cfg.Clone()
 	if cloned.Highlighter == "" {
-		cloned.Highlighter = HighlighterHTML
+		cloned.Highlighter = HighlighterNone
 	}
 	highlighter, err := cloned.BuildHighlighter()
 	if err != nil {
@@ -66,48 +68,74 @@ func (s *Service) Formatter() *sqlformatter.Formatter {
 }
 
 // Format formats and highlights sql using the service's configured highlighter
-// and default indentation. Returns an error on a nil receiver.
-func (s *Service) Format(sql string) (string, error) {
+// and default indentation. A nil receiver returns an empty string.
+func (s *Service) Format(sql string) string {
 	if s == nil {
-		return "", errors.New("laravelsqlformatter: service is nil")
+		return ""
 	}
-	return s.formatter.FormatWithIndent(sql, s.config.Indent), nil
+	return s.formatter.FormatWithIndent(sql, s.config.Indent)
 }
 
 // FormatWithIndent formats and highlights sql using indent instead of the
-// configured default indentation. Returns an error on a nil receiver.
-func (s *Service) FormatWithIndent(sql, indent string) (string, error) {
+// configured default indentation. A nil receiver returns an empty string.
+func (s *Service) FormatWithIndent(sql, indent string) string {
 	if s == nil {
-		return "", errors.New("laravelsqlformatter: service is nil")
+		return ""
 	}
-	return s.formatter.FormatWithIndent(sql, indent), nil
+	return s.formatter.FormatWithIndent(sql, indent)
 }
 
 // Highlight syntax-highlights sql while preserving original whitespace.
-// Returns an error on a nil receiver.
-func (s *Service) Highlight(sql string) (string, error) {
+// A nil receiver returns an empty string.
+func (s *Service) Highlight(sql string) string {
 	if s == nil {
-		return "", errors.New("laravelsqlformatter: service is nil")
+		return ""
 	}
-	return s.formatter.Highlight(sql), nil
+	return s.formatter.Highlight(sql)
 }
 
-// Compress strips comments and collapses whitespace in sql. Returns an error on
-// a nil receiver.
-func (s *Service) Compress(sql string) (string, error) {
+// Compress strips comments and collapses whitespace in sql. A nil receiver returns an empty string.
+func (s *Service) Compress(sql string) string {
 	if s == nil {
-		return "", errors.New("laravelsqlformatter: service is nil")
+		return ""
 	}
-	return s.formatter.Compress(sql), nil
+	return s.formatter.Compress(sql)
 }
 
-// Tokenize breaks sql into a lexical [*sqlformatter.Cursor]. Returns an error
-// on a nil receiver.
-func (s *Service) Tokenize(sql string) (*sqlformatter.Cursor, error) {
+// Tokenize breaks sql into a lexical [*sqlformatter.Cursor]. A nil receiver returns nil.
+func (s *Service) Tokenize(sql string) *sqlformatter.Cursor {
 	if s == nil {
-		return nil, errors.New("laravelsqlformatter: service is nil")
+		return nil
 	}
-	return sqlformatter.Tokenize(sql), nil
+	return sqlformatter.Tokenize(sql)
+}
+
+// FormatLoggedQuery formats a query for logging. When the input exceeds
+// MaxLoggedSQLBytes it appends a truncation marker to the retained prefix.
+// A finite duration in milliseconds adds a header. Pass nil to omit it.
+func (s *Service) FormatLoggedQuery(sql string, durationMS *float64) string {
+	if s == nil {
+		return ""
+	}
+	if limit := s.config.MaxLoggedSQLBytes; limit > 0 && uint(len(sql)) > limit {
+		cut := int(limit)
+		// Keep complete UTF-8 characters without dropping unrelated raw bytes.
+		for i := cut - 1; i >= 0 && cut-i < utf8.UTFMax; i-- {
+			if utf8.RuneStart(sql[i]) {
+				_, size := utf8.DecodeRuneInString(sql[i:])
+				if i+size > cut {
+					cut = i
+				}
+				break
+			}
+		}
+		sql = sql[:cut] + " /* truncated */"
+	}
+	out := s.Format(sql)
+	if durationMS != nil && !math.IsNaN(*durationMS) && !math.IsInf(*durationMS, 0) {
+		return fmt.Sprintf("-- %.2f ms\n%s", *durationMS, out)
+	}
+	return out
 }
 
 // Package installs a shared [*Service] into a Laravel for Go application.
@@ -174,30 +202,30 @@ func ConfigFrom(ctx context.Context) Config {
 
 // Format formats and highlights sql using the application's registered
 // [*Service].
-func Format(ctx context.Context, sql string) (string, error) {
+func Format(ctx context.Context, sql string) string {
 	return From(ctx).Format(sql)
 }
 
 // FormatWithIndent formats and highlights sql with an explicit indentation
 // string using the application's registered [*Service].
-func FormatWithIndent(ctx context.Context, sql, indent string) (string, error) {
+func FormatWithIndent(ctx context.Context, sql, indent string) string {
 	return From(ctx).FormatWithIndent(sql, indent)
 }
 
 // Highlight highlights sql while preserving whitespace using the application's
 // registered [*Service].
-func Highlight(ctx context.Context, sql string) (string, error) {
+func Highlight(ctx context.Context, sql string) string {
 	return From(ctx).Highlight(sql)
 }
 
 // Compress strips comments and collapses whitespace using the application's
 // registered [*Service].
-func Compress(ctx context.Context, sql string) (string, error) {
+func Compress(ctx context.Context, sql string) string {
 	return From(ctx).Compress(sql)
 }
 
 // Tokenize breaks sql into tokens using the application's registered
 // [*Service].
-func Tokenize(ctx context.Context, sql string) (*sqlformatter.Cursor, error) {
+func Tokenize(ctx context.Context, sql string) *sqlformatter.Cursor {
 	return From(ctx).Tokenize(sql)
 }

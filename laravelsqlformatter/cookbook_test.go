@@ -36,10 +36,7 @@ func TestCookbookQueryInspectorRoute(t *testing.T) {
 			API: func(route *routing.Router, _ *config.Config) {
 				route.Get("/debug/query", func(r *web.Request) *web.Response {
 					sql := "SELECT id, email FROM accounts WHERE status = 'active' AND name = '<script>'"
-					html, err := laravelsqlformatter.Format(r.Context(), sql)
-					if err != nil {
-						return web.Fail(err)
-					}
+					html := laravelsqlformatter.Format(r.Context(), sql)
 					return web.HTML(html)
 				})
 			},

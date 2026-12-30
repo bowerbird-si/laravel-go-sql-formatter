@@ -9,7 +9,7 @@ import (
 )
 
 // Version is the version of this module.
-const Version = "0.1.0"
+const Version = "0.3.0"
 
 // DefaultIndent is the default indentation string used by [Formatter.Format]
 // (PHP's SqlFormatter::format() default $indentString = '  ').
